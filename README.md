@@ -1,21 +1,25 @@
-# PsiBoard on FlorisBoard
+# PixelBoard + Math Symbols (overlay)
 
-FlorisBoard (Apache-2.0) + a math-symbol panel. This repo contains only our additions;
-the workflow downloads FlorisBoard at a pinned commit, applies them, and builds an APK.
+This repo holds **only our changes**. The workflow downloads the original
+`Akshayykadam/PixelBoard` every run, copies `overlay/` on top of it, and builds the APK.
 
-- `overlay/`  new files (math panel code, symbol database, font) copied into the FlorisBoard tree
-- `patches/psiboard.patch`  small edits to existing FlorisBoard files (new ImeUiMode.MATH, ShowMathPanel action, ∑ smartbar action, Gradle mirrors)
-- `.github/workflows/build.yml`  fetch → apply → build → upload APK
+## Layout
+- `overlay/` – mirrors the original project's folder structure. Anything here overwrites or adds
+  to the same path in the original. Currently: `.../extension/symbols/` (catalog, panel,
+  settings) and its unit test.
+- `input/` – optional: drop the stock Gboard 18.8.3 `gboard.apk` (or `gboard.apkm`) here.
+- `.github/workflows/build-apk.yml` – the build.
 
-## Use
-1. Push this repo to GitHub (branch `main`). Actions builds it; download **PsiBoard-debug-apk**.
-2. Install, enable it as a keyboard (it installs as FlorisBoard debug).
-3. In the keyboard, open the smartbar actions (the ⋯ / ▸ area) and tap **∑ Math**.
-   If you don't see it: Smartbar → quick-actions editor → drag **Math** into the visible row.
+## Run it
+1. Push this repo to GitHub.
+2. Provide the stock Gboard APK one of three ways:
+   - commit it as `input/gboard.apk` / `input/gboard.apkm`,
+   - paste a direct link in the **apk_url** box when you click *Run workflow*,
+   - or add a repo secret `GBOARD_APK_URL`.
+3. Actions -> **Build PixelBoard APK** -> Run workflow. Download `PixelBoard-apk` from the run.
+   Without a stock APK it still builds the `.mpp` patch bundle.
 
-## Math panel
-Category tabs · tap to insert · long-press for name/U+code/LaTeX, ☆ favourite and related symbols
-(∈ → ∉ ∋ ∌, R → ℝ 𝔯 …) · Search: natural words and LaTeX ("not belongs to", "does not divide", `\nmid`).
-
-## Not yet ported from the standalone app
-Symbol packs import/export, custom `\shortcut` expansion, category reorder/hide, Greek hints on letter keys.
+## Status
+- Done: panel font = Gboard's Google Sans Text; `GboardMathsKeyboardPatch.kt` wires long-press `.`
+  to a new `maths` keyboard (see `maths/README.md` for the exact wiring and what is unverified).
+- Not verified: nothing has been compiled or run here. Run the workflow and send the log.

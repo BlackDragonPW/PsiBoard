@@ -1,0 +1,129 @@
+name: Build PixelBoard APK (with Math Symbols)
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "Branch, tag or commit of Akshayykadam/PixelBoard to build on"
+        default: "main"
+      apk_url:
+        description: "Direct URL of the stock Gboard 18.8.3 APK/APKM (optional if input/ has one or GBOARD_APK_URL secret is set)"
+        required: false
+  push:
+    branches: [ main ]
+    paths:
+      - "overlay/**"
+      - "input/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      UPSTREAM_REPO: https://github.com/Akshayykadam/PixelBoard.git
+    steps:
+      - name: Checkout this repo (our changes only)
+        uses: actions/checkout@v4
+
+      - name: Download the original PixelBoard project
+        run: |
+          REF="${{ github.event.inputs.upstream_ref }}"
+          REF="${REF:-main}"
+          git clone "$UPSTREAM_REPO" PixelBoard
+          cd PixelBoard
+          git checkout "$REF"
+          echo "Upstream commit: $(git rev-parse HEAD)"
+
+      - name: Overlay our changes on top of the original
+        run: |
+          cp -a overlay/. PixelBoard/
+          echo "Files from overlay now in the project:"
+          (cd overlay && find . -type f | sort)
+
+      - name: Set up OpenJDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Make gradlew executable
+        run: chmod +x PixelBoard/pixelboard-patches/gradlew PixelBoard/build.sh
+
+      - name: Run unit tests (does not block the build)
+        continue-on-error: true
+        run: |
+          cd PixelBoard/pixelboard-patches
+          ./gradlew test
+
+      - name: Build patch bundle (.mpp) with our code included
+        run: |
+          cd PixelBoard/pixelboard-patches
+          ./gradlew clean :patches:buildAndroid
+          ls -la patches/build/libs/
+
+      - name: Upload patch bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: patch-bundle-mpp
+          path: PixelBoard/pixelboard-patches/patches/build/libs/*.mpp
+
+      - name: Find the stock Gboard APK
+        id: apk
+        run: |
+          mkdir -p PixelBoard/input
+          FOUND=""
+          for f in input/gboard.apk input/gboard.apkm input/gboard.xapk; do
+            if [ -f "$f" ]; then FOUND="$f"; break; fi
+          done
+          if [ -n "$FOUND" ]; then
+            cp "$FOUND" "PixelBoard/$FOUND"
+            echo "path=$FOUND" >> "$GITHUB_OUTPUT"
+            echo "Using $FOUND from this repo"
+          else
+            URL="${{ github.event.inputs.apk_url }}"
+            URL="${URL:-${{ secrets.GBOARD_APK_URL }}}"
+            if [ -n "$URL" ]; then
+              case "$URL" in
+                *.apkm*) OUT="input/gboard.apkm" ;;
+                *.xapk*) OUT="input/gboard.xapk" ;;
+                *)       OUT="input/gboard.apk" ;;
+              esac
+              curl -fL --retry 3 -o "PixelBoard/$OUT" "$URL"
+              echo "path=$OUT" >> "$GITHUB_OUTPUT"
+              echo "Downloaded stock APK to $OUT"
+            else
+              echo "path=" >> "$GITHUB_OUTPUT"
+              echo "::warning::No stock Gboard APK provided - only the .mpp patch bundle was built."
+            fi
+          fi
+
+      - name: Get APKEditor (only needed for .apkm / .xapk bundles)
+        if: steps.apk.outputs.path != '' && !endsWith(steps.apk.outputs.path, '.apk')
+        run: |
+          gh release download --repo REAndroid/APKEditor --pattern 'APKEditor-*.jar' \
+            --output PixelBoard/tools/APKEditor.jar --clobber
+
+      - name: Patch Gboard and produce the APK
+        if: steps.apk.outputs.path != ''
+        run: |
+          cd PixelBoard
+          ./build.sh --rebuild "${{ steps.apk.outputs.path }}"
+          ls -la output/
+
+      - name: Upload APK
+        if: steps.apk.outputs.path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelBoard-apk
+          path: |
+            PixelBoard/output/PixelBoard*.apk
+            PixelBoard/output/patching-result.json
