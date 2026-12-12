@@ -59,7 +59,15 @@ def main() -> None:
         for label, (resource, marker) in checks.items():
             contents = find_xml(resource)
             if marker not in contents:
-                raise RuntimeError(f"Missing {label}: {resource} does not contain {marker!r}.")
+                details = [
+                    line.strip()
+                    for line in contents.splitlines()
+                    if "1067" in line or "A08" in line or "maths" in line.lower()
+                ][:20]
+                raise RuntimeError(
+                    f"Missing {label}: {resource} does not contain {marker!r}. "
+                    f"Relevant XML lines: {details}"
+                )
             print(f"Verified {label}.")
 
 
