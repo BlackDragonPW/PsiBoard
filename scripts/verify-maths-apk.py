@@ -23,11 +23,16 @@ def main() -> None:
         resources = parse_arsc(str(arsc_path))
 
         def find_xml(name: str) -> str:
-            matches = [
-                (resource_id, entry)
-                for resource_id, entry in resources.items()
-                if entry["type"] == "xml" and entry["name"] == name
-            ]
+            if name.startswith("xml_0x"):
+                resource_id = int(name.removeprefix("xml_0x"), 16)
+                entry = resources.get(resource_id)
+                matches = [(resource_id, entry)] if entry and entry["type"] == "xml" else []
+            else:
+                matches = [
+                    (resource_id, entry)
+                    for resource_id, entry in resources.items()
+                    if entry["type"] == "xml" and entry["name"] == name
+                ]
             if len(matches) != 1:
                 raise RuntimeError(f"Expected one XML resource named {name}, found {len(matches)}.")
             resource_id, entry = matches[0]
@@ -44,12 +49,12 @@ def main() -> None:
             return decode(str(decoded_path), resources)
 
         checks = {
-            "math keyboard layout": ("pixelboard_maths_keyboard", "pixelboard_maths_softkeys"),
-            "math symbol keys": ("pixelboard_maths_softkeys", "π"),
             "English dot-key mapping": ("xml_0x7f170c0c", "pixelboard_maths_dot"),
             "dot-key shortcut": ("xml_0x7f170c0d", "pixelboard_maths_dot"),
             "pi long-press action": ("xml_0x7f171231", 'data="maths"'),
             "pi popup icon": ("xml_0x7f171231", "pixelboard_pi_icon"),
+            "math keyboard layout": ("pixelboard_maths_keyboard", "pixelboard_maths_softkeys"),
+            "math symbol keys": ("pixelboard_maths_softkeys", "π"),
         }
         for label, (resource, marker) in checks.items():
             contents = find_xml(resource)
