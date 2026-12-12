@@ -114,6 +114,13 @@ jobs:
         if: steps.apk.outputs.path != ''
         run: python3 scripts/verify-maths-apk.py PixelBoard/output/PixelBoard.apk
 
+      - name: Upload diagnostic APK after verification failure
+        if: failure() && steps.apk.outputs.path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelBoard-debug-apk
+          path: PixelBoard/output/PixelBoard.apk
+
       - name: Upload APK
         if: steps.apk.outputs.path != ''
         uses: actions/upload-artifact@v4
