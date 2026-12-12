@@ -50,7 +50,9 @@ private const val IME_ACTION_MERGE = """xml_0x7f17066b"""
 
 // English period: key 1067 on slot A08 (phone: c0c `else`, plain: c0d).
 // The stock merge is KEPT (punctuation popup stays); ours is added right after it, like the emoji on the comma.
-private val DOT_MERGE = Regex("""<merge key_id="@id/id_0x7f0b1067" view_id="@id/A08"\s*(/>|>\s*</merge>)""")
+private val DOT_MERGE = Regex(
+    """<merge\b(?=[^>]*\bkey_id="@id/id_0x7f0b1067")(?=[^>]*\bview_id="@id/A08")[^>]*(?:/>|>\s*</merge>)"""
+)
 private const val DOT_EXTRA = """<merge key_id="@id/pixelboard_maths_dot" view_id="@id/A08" />"""
 private val DOT_MAPPING_FILES = listOf("res/xml/xml_0x7f170c0c.xml", "res/xml/xml_0x7f170c0d.xml")
 private const val LONG_PRESS_FILE = "res/xml/xml_0x7f171231.xml"   // where the emoji long-press keys live
@@ -119,8 +121,15 @@ internal val gboardMathsResourcePatch = resourcePatch(
         check(longPressText.contains("<softkeys>")) {
             "Maths keyboard patch could not find the long-press softkeys anchor."
         }
-        check(dotTexts.all { DOT_MERGE.containsMatchIn(it) }) {
-            "Maths keyboard patch could not find the English dot-key mapping."
+        val unmatchedDotFiles = DOT_MAPPING_FILES.zip(dotTexts).filterNot { (_, text) ->
+            DOT_MERGE.containsMatchIn(text)
+        }
+        check(unmatchedDotFiles.isEmpty()) {
+            val details = unmatchedDotFiles.joinToString("; ") { (file, text) ->
+                val candidates = text.lineSequence().filter { "1067" in it }.take(3).joinToString(" | ")
+                "$file: $candidates"
+            }
+            "Maths keyboard patch could not find the English dot-key mapping. $details"
         }
 
         dotFiles.forEachIndexed { i, f ->
