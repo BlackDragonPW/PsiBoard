@@ -105,15 +105,23 @@ internal val gboardMathsResourcePatch = resourcePatch(
         val symbols = get(SYMBOLS_KEYBOARD)
         val longPress = get(LONG_PRESS_FILE)
         val dotFiles = DOT_MAPPING_FILES.map { get(it) }
-        if (!symbols.exists() || !longPress.exists() || dotFiles.any { !it.exists() }) return@execute
+        check(symbols.exists() && longPress.exists() && dotFiles.all { it.exists() }) {
+            "Maths keyboard patch could not find the expected Gboard XML resources."
+        }
 
         // Check every anchor before touching anything.
         val symbolsText = symbols.readText()
         val longPressText = longPress.readText()
         val dotTexts = dotFiles.map { it.readText() }
-        if (GRID_INCLUDE.findAll(symbolsText).count() != 1) return@execute
-        if (!longPressText.contains("<softkeys>")) return@execute
-        if (dotTexts.any { !DOT_MERGE.containsMatchIn(it) }) return@execute
+        check(GRID_INCLUDE.findAll(symbolsText).count() == 1) {
+            "Maths keyboard patch expected exactly one stock symbol-grid include."
+        }
+        check(longPressText.contains("<softkeys>")) {
+            "Maths keyboard patch could not find the long-press softkeys anchor."
+        }
+        check(dotTexts.all { DOT_MERGE.containsMatchIn(it) }) {
+            "Maths keyboard patch could not find the English dot-key mapping."
+        }
 
         dotFiles.forEachIndexed { i, f ->
             f.writeText(DOT_MERGE.replace(dotTexts[i]) { m -> m.value + "\n" + DOT_EXTRA })
