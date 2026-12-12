@@ -80,30 +80,19 @@ jobs:
         id: apk
         run: |
           mkdir -p PixelBoard/input
-          FOUND=""
-          for f in input/gboard.apk input/gboard.apkm input/gboard.xapk; do
-            if [ -f "$f" ]; then FOUND="$f"; break; fi
-          done
+          gh release download "Hi" \
+            --repo "BlackDragonPW/PsiBoard" \
+            --dir "PixelBoard/input" \
+            --clobber
+          FOUND=$(find PixelBoard/input -maxdepth 1 -type f \( -name "*.apk" -o -name "*.apkm" -o -name "*.xapk" \) | head -n 1)
           if [ -n "$FOUND" ]; then
-            cp "$FOUND" "PixelBoard/$FOUND"
-            echo "path=$FOUND" >> "$GITHUB_OUTPUT"
-            echo "Using $FOUND from this repo"
+            REL_PATH="${FOUND#PixelBoard/}"
+            echo "path=$REL_PATH" >> "$GITHUB_OUTPUT"
+            echo "Downloaded stock Gboard to $REL_PATH"
           else
-            URL="${{ github.event.inputs.apk_url }}"
-            URL="${URL:-${{ secrets.GBOARD_APK_URL }}}"
-            if [ -n "$URL" ]; then
-              case "$URL" in
-                *.apkm*) OUT="input/gboard.apkm" ;;
-                *.xapk*) OUT="input/gboard.xapk" ;;
-                *)       OUT="input/gboard.apk" ;;
-              esac
-              curl -fL --retry 3 -o "PixelBoard/$OUT" "$URL"
-              echo "path=$OUT" >> "$GITHUB_OUTPUT"
-              echo "Downloaded stock APK to $OUT"
-            else
-              echo "path=" >> "$GITHUB_OUTPUT"
-              echo "::warning::No stock Gboard APK provided - only the .mpp patch bundle was built."
-            fi
+            echo "path=" >> "$GITHUB_OUTPUT"
+            echo "::error::No .apk, .apkm, or .xapk asset found in release Hi"
+            exit 1
           fi
 
       - name: Get APKEditor (only needed for .apkm / .xapk bundles)
