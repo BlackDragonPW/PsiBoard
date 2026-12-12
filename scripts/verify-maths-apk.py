@@ -10,6 +10,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from arsc import parse_arsc
 from axml import decode
 
+SYMBOL_KEYBOARD_RESOURCE_IDS = (
+    0x7F170204,
+    0x7F170205,
+    0x7F170206,
+    0x7F17020A,
+    0x7F170909,
+    0x7F17090A,
+    0x7F17090B,
+    0x7F17090C,
+    0x7F17090D,
+    0x7F17090E,
+    0x7F17090F,
+    0x7F170910,
+    0x7F170911,
+    0x7F170912,
+    0x7F170913,
+    0x7F170914,
+    0x7F170915,
+    0x7F170916,
+    0x7F170917,
+)
+
 
 def main() -> None:
     if len(sys.argv) != 2:
@@ -69,6 +91,18 @@ def main() -> None:
                     f"Relevant XML lines: {details}"
                 )
             print(f"Verified {label}.")
+
+        missing_declarations = [
+            f"0x{resource_id:08x}"
+            for resource_id in SYMBOL_KEYBOARD_RESOURCE_IDS
+            if 'type="maths"' not in find_xml(f"xml_0x{resource_id:08x}")
+        ]
+        if missing_declarations:
+            raise RuntimeError(
+                "Maths keyboard type was not declared in symbol layouts: "
+                + ", ".join(missing_declarations)
+            )
+        print(f"Verified maths type in all {len(SYMBOL_KEYBOARD_RESOURCE_IDS)} symbol layouts.")
 
 
 if __name__ == "__main__":

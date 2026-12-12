@@ -42,8 +42,9 @@ jobs:
       - name: Overlay our changes on top of the original
         run: |
           cp -a overlay/. PixelBoard/
-          python3 scripts/wire-maths-patch.py \
-            PixelBoard/pixelboard-patches/patches/src/main/kotlin/com/akshaykadam/pixelboard/patches/gboard/shared/GboardPatchesSettingsPatch.kt
+          python3 scripts/prepare-maths-build.py \
+            PixelBoard/pixelboard-patches/patches/src/main/kotlin/com/akshaykadam/pixelboard/patches/gboard/shared/GboardPatchesSettingsPatch.kt \
+            PixelBoard/tools/sanitize_apk_resources.py
           echo "Files from overlay now in the project:"
           (cd overlay && find . -type f | sort)
 
@@ -113,13 +114,6 @@ jobs:
       - name: Verify math keyboard patch
         if: steps.apk.outputs.path != ''
         run: python3 scripts/verify-maths-apk.py PixelBoard/output/PixelBoard.apk
-
-      - name: Upload diagnostic APK after verification failure
-        if: failure() && steps.apk.outputs.path != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: PixelBoard-debug-apk
-          path: PixelBoard/output/PixelBoard.apk
 
       - name: Upload APK
         if: steps.apk.outputs.path != ''
