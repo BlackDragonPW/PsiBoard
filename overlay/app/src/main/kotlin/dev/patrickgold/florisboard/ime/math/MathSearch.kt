@@ -1,19 +1,9 @@
-package app.psiboard.search
+package dev.patrickgold.florisboard.ime.math
 
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
 
-/** One entry of psiboard_search.json (keys kept short to keep the asset small). */
-@Serializable
-data class Entry(
-    val a: List<String> = emptyList(),   // plain-English aliases ("belongs to", "not in", ...)
-    val l: List<String> = emptyList(),   // LaTeX commands (\in, \notin, ...)
-    val neg: Boolean = false,            // symbol is a negated form (∉ ∤ ≠ ...)
-    val c: String = ""                   // category
-)
-
-class SymbolSearch(val index: Map<String, Entry>) {
+class MathSearch(val index: Map<String, MathEntry>) {
 
     private val negWords = setOf(
         "not", "no", "doesnt", "dont", "isnt", "arent", "non",
@@ -105,6 +95,6 @@ class SymbolSearch(val index: Map<String, Entry>) {
 
     companion object {
         fun fromJson(json: String) =
-            SymbolSearch(Json { ignoreUnknownKeys = true }.decodeFromString<Map<String, Entry>>(json))
+            MathSearch(Json { ignoreUnknownKeys = true }.decodeFromString<Map<String, MathEntry>>(json))
     }
 }
