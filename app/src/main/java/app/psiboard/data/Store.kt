@@ -66,7 +66,7 @@ object Store {
         hidden = if (hide) hidden + cat else hidden - cat
         sp.edit().putStringSet("hidden", hidden).apply()
     }
-    fun setOrder(list: List<String>) {
+    @JvmName("applyOrder") fun setOrder(list: List<String>) {
         order = list
         sp.edit().putString("order", json.encodeToString(strList, order)).apply()
     }
@@ -96,11 +96,11 @@ object Store {
     }
 
     // ---- appearance ----------------------------------------------------------------------
-    fun setTheme(v: String) { theme = v; sp.edit().putString("theme", v).apply() }
-    fun setKeyHeight(v: Int) { keyHeight = v; sp.edit().putInt("keyHeight", v).apply() }
-    fun setSymbolSize(v: Int) { symbolSize = v; sp.edit().putInt("symbolSize", v).apply() }
-    fun setHaptics(v: Boolean) { haptics = v; sp.edit().putBoolean("haptics", v).apply() }
-    fun setExpandOnSpace(v: Boolean) { expandOnSpace = v; sp.edit().putBoolean("expandOnSpace", v).apply() }
+    @JvmName("applyTheme") fun setTheme(v: String) { theme = v; sp.edit().putString("theme", v).apply() }
+    @JvmName("applyKeyHeight") fun setKeyHeight(v: Int) { keyHeight = v; sp.edit().putInt("keyHeight", v).apply() }
+    @JvmName("applySymbolSize") fun setSymbolSize(v: Int) { symbolSize = v; sp.edit().putInt("symbolSize", v).apply() }
+    @JvmName("applyHaptics") fun setHaptics(v: Boolean) { haptics = v; sp.edit().putBoolean("haptics", v).apply() }
+    @JvmName("applyExpandOnSpace") fun setExpandOnSpace(v: Boolean) { expandOnSpace = v; sp.edit().putBoolean("expandOnSpace", v).apply() }
 
     // ---- import / export (shareable symbol packs) ----------------------------------------
     @Serializable
