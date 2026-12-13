@@ -83,9 +83,8 @@ private const val DOT_LONG_PRESS_KEY = """
       <action data="maths" keycode="SWITCH_KEYBOARD" popup_icon="@drawable/pixelboard_pi_icon" popup_layout="@attr/attr_0x7f04026f" type="LONG_PRESS" />
     </softkey>"""
 
-private val SYMBOL_DECLARATION = Regex(
-    """(?m)^([ \t]*)(<keyboard\b(?=[^>\r\n]*\btype\s*=\s*"symbol")[^>\r\n]*>)"""
-)
+private val KEYBOARD_DECLARATION = Regex("""(?m)^([ \t]*)(<keyboard\b[^>\r\n]*>)""")
+private val SYMBOL_TYPE = Regex("""\btype\s*=\s*["']symbol["']""")
 private val GRID_INCLUDE = Regex("""<include href="@xml/$SYMBOL_GRID_INCLUDE"\s*(/>|>\s*</include>)""")
 
 private fun mathsSoftkeysXml(): String {
@@ -175,9 +174,15 @@ internal val gboardMathsResourcePatch = resourcePatch(
         }
         val symbolDeclarationCount = symbolKeyboardFiles.sumOf { file ->
             val text = file.readText()
-            val matches = SYMBOL_DECLARATION.findAll(text).count()
-            val updated = SYMBOL_DECLARATION.replace(text) { m ->
-                "${m.groupValues[1]}$declaration\n${m.groupValues[1]}${m.groupValues[2]}"
+            val matches = KEYBOARD_DECLARATION.findAll(text).count { m ->
+                SYMBOL_TYPE.containsMatchIn(m.groupValues[2])
+            }
+            val updated = KEYBOARD_DECLARATION.replace(text) { m ->
+                if (SYMBOL_TYPE.containsMatchIn(m.groupValues[2])) {
+                    "${m.groupValues[1]}$declaration\n${m.groupValues[1]}${m.groupValues[2]}"
+                } else {
+                    m.value
+                }
             }
             if (updated != text) file.writeText(updated)
             matches
