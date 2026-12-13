@@ -33,15 +33,12 @@ wr('pixelboard_maths_keyboard.xml', GRID.sub(lambda m: block, sym))
 soft = "".join(f'<softkey id="@id/pixelboard_maths_key_{i}" press_data="{s}" />' for i, s in enumerate(SYMS))
 wr('pixelboard_maths_softkeys.xml', f'<framework><include href="@xml/xml_0x7f170ef9" /><softkeys><softkey_list splitter=" " template_id="@id/id_0x7f0b2669">{soft}</softkey_list></softkeys></framework>')
 
-DECL_KEYBOARD = re.compile(r'(?m)^([ \t]*)(<keyboard\b[^>\r\n]*>)')
-DECL_SYMBOL = re.compile(r'\btype\s*=\s*["\']symbol["\']')
+DECL = re.compile(r'<keyboard\b[^>\r\n]*\btype\s*=\s*["\']symbol["\'][^>\r\n]*>')
 decl = '<keyboard def="@xml/pixelboard_maths_keyboard" type="maths"><merge def="@xml/xml_0x7f17066b" /></keyboard>'
 n = files = 0
 touched = {'xml_0x7f170c0c.xml','xml_0x7f170c0d.xml','xml_0x7f171231.xml','pixelboard_maths_keyboard.xml','pixelboard_maths_softkeys.xml'}
 for f in glob.glob(os.path.join(w, 'xml_*.xml')):
-    t = open(f, encoding='utf-8').read()
-    k = sum(1 for m in DECL_KEYBOARD.finditer(t) if DECL_SYMBOL.search(m.group(2)))
-    u = DECL_KEYBOARD.sub(lambda m: f"{m.group(1)}{decl}\n{m.group(1)}{m.group(2)}" if DECL_SYMBOL.search(m.group(2)) else m.group(0), t)
+    t = open(f, encoding='utf-8').read(); u, k = DECL.subn(lambda m: decl + '\n' + m.group(0), t)
     if k: open(f, 'w', encoding='utf-8').write(u); n += k; files += 1; touched.add(os.path.basename(f))
 check(n > 0, f"maths type declared before {n} symbol keyboards in {files} files")
 before = sum(open(f, encoding='utf-8').read().count('type="symbol"') for f in glob.glob(os.path.join(src, 'xml_*.xml')))
