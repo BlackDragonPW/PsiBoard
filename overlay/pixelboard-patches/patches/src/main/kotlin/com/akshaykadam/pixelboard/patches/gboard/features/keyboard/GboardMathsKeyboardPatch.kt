@@ -56,6 +56,27 @@ private val DOT_MERGE = Regex(
 private const val DOT_EXTRA = """<merge key_id="@id/pixelboard_maths_dot" view_id="@id/A08" />"""
 private val DOT_MAPPING_FILES = listOf("res/xml/xml_0x7f170c0c.xml", "res/xml/xml_0x7f170c0d.xml")
 private const val LONG_PRESS_FILE = "res/xml/xml_0x7f171231.xml"   // where the emoji long-press keys live
+private val SYMBOL_KEYBOARD_FILES = listOf(
+    "res/xml/xml_0x7f170204.xml",
+    "res/xml/xml_0x7f170205.xml",
+    "res/xml/xml_0x7f170206.xml",
+    "res/xml/xml_0x7f17020a.xml",
+    "res/xml/xml_0x7f170909.xml",
+    "res/xml/xml_0x7f17090a.xml",
+    "res/xml/xml_0x7f17090b.xml",
+    "res/xml/xml_0x7f17090c.xml",
+    "res/xml/xml_0x7f17090d.xml",
+    "res/xml/xml_0x7f17090e.xml",
+    "res/xml/xml_0x7f17090f.xml",
+    "res/xml/xml_0x7f170910.xml",
+    "res/xml/xml_0x7f170911.xml",
+    "res/xml/xml_0x7f170912.xml",
+    "res/xml/xml_0x7f170913.xml",
+    "res/xml/xml_0x7f170914.xml",
+    "res/xml/xml_0x7f170915.xml",
+    "res/xml/xml_0x7f170916.xml",
+    "res/xml/xml_0x7f170917.xml",
+)
 
 private const val DOT_LONG_PRESS_KEY = """
     <softkey id="@id/pixelboard_maths_dot" popup_timing="ON_TOUCH">
@@ -146,12 +167,21 @@ internal val gboardMathsResourcePatch = resourcePatch(
         // Declare the keyboard type next to every symbol keyboard (self-closing or with children).
         val declaration = """<keyboard def="@xml/pixelboard_maths_keyboard" type="maths">""" +
             """<merge def="@xml/$IME_ACTION_MERGE" /></keyboard>"""
-        get("res/xml").listFiles { f -> f.extension == "xml" }?.forEach { file ->
+        val symbolKeyboardFiles = SYMBOL_KEYBOARD_FILES.map { get(it) }
+        check(symbolKeyboardFiles.all { it.exists() }) {
+            "Maths keyboard patch could not find every symbol-layout XML resource."
+        }
+        val symbolDeclarationCount = symbolKeyboardFiles.sumOf { file ->
             val text = file.readText()
+            val matches = SYMBOL_DECLARATION.findAll(text).count()
             val updated = SYMBOL_DECLARATION.replace(text) { m ->
                 "${m.groupValues[1]}$declaration\n${m.groupValues[1]}${m.groupValues[2]}"
             }
             if (updated != text) file.writeText(updated)
+            matches
+        }
+        check(symbolDeclarationCount == 24) {
+            "Maths keyboard patch expected 24 symbol-layout declarations, found $symbolDeclarationCount."
         }
 
         val ids = get("res/values/ids.xml")
