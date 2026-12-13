@@ -12,7 +12,8 @@
 - `LatexSymbolCatalog` – Unicode-to-LaTeX commands and environment templates for theorem,
   proposition, lemma, proof, equation, align, and related environments.
 - `GboardLatexSettingsFeature` – adds the LaTeX mode toggle to PixelBoard settings.
+- `GboardMathSymbolsRuntime` – opens the categorized panel when the keyboard switches to its
+  dedicated `mathpanel` type; the panel commits through Gboard's active input connection.
 
-The settings/build wiring and LaTeX insertion behavior are implemented, but the bytecode hook
-that opens this panel from Gboard is still not implemented (it needs the stock Gboard APK and a
-per-version binding, like the other patches).
+The Gboard 18.8.3 hook opens the panel by long-pressing π on the custom math keyboard. It is
+version-bound to Gboard 18.8.3 and needs to be updated alongside any future Gboard binding changes.
