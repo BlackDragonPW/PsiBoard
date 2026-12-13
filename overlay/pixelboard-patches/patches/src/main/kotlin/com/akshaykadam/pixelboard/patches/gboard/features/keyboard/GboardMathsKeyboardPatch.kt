@@ -83,7 +83,9 @@ private const val DOT_LONG_PRESS_KEY = """
       <action data="maths" keycode="SWITCH_KEYBOARD" popup_icon="@drawable/pixelboard_pi_icon" popup_layout="@attr/attr_0x7f04026f" type="LONG_PRESS" />
     </softkey>"""
 
-private val SYMBOL_DECLARATION = Regex("""(?m)^([ \t]*)(<keyboard def="@xml/[^"]+" type="symbol")""")
+private val SYMBOL_DECLARATION = Regex(
+    """(?m)^([ \t]*)(<keyboard\b(?=[^>]*\bdef="@xml/[^"]+")(?=[^>]*\btype="symbol")[^>]*>)"""
+)
 private val GRID_INCLUDE = Regex("""<include href="@xml/$SYMBOL_GRID_INCLUDE"\s*(/>|>\s*</include>)""")
 
 private fun mathsSoftkeysXml(): String {
