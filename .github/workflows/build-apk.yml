@@ -44,7 +44,8 @@ jobs:
           cp -a overlay/. PixelBoard/
           python3 scripts/prepare-maths-build.py \
             PixelBoard/pixelboard-patches/patches/src/main/kotlin/com/akshaykadam/pixelboard/patches/gboard/shared/GboardPatchesSettingsPatch.kt \
-            PixelBoard/tools/sanitize_apk_resources.py
+            PixelBoard/tools/sanitize_apk_resources.py \
+            PixelBoard/pixelboard-patches/extensions/extension/src/main/java/com/akshaykadam/pixelboard/extension/settings/GboardPatchesSettingsFeatureRegistry.java
           echo "Files from overlay now in the project:"
           (cd overlay && find . -type f | sort)
 

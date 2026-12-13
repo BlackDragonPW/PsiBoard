@@ -74,15 +74,42 @@ def preserve_math_resources(path: Path) -> None:
     path.write_text(source.replace(anchor, anchor + entries, 1))
 
 
+def wire_latex_settings_feature(path: Path) -> None:
+    source = path.read_text()
+    import_line = (
+        "import com.akshaykadam.pixelboard.extension.symbols.GboardLatexSettingsFeature;\n"
+    )
+    import_anchor = "import com.akshaykadam.pixelboard.extension.updater.PixelBoardUpdateFeature;\n"
+    feature_line = (
+        "        addIfAvailable(context, features, new GboardLatexSettingsFeature(context));\n"
+    )
+    feature_anchor = (
+        "        addIfAvailable(context, features, new PixelBoardUpdateFeature(context));\n"
+    )
+
+    if import_line not in source:
+        if source.count(import_anchor) != 1:
+            raise SystemExit("Could not uniquely locate the settings feature import anchor.")
+        source = source.replace(import_anchor, import_anchor + import_line, 1)
+
+    if feature_line not in source:
+        if source.count(feature_anchor) != 1:
+            raise SystemExit("Could not uniquely locate the settings feature registration anchor.")
+        source = source.replace(feature_anchor, feature_anchor + feature_line, 1)
+
+    path.write_text(source)
+
+
 def main() -> None:
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         raise SystemExit(
             "usage: prepare-maths-build.py <GboardPatchesSettingsPatch.kt> "
-            "<sanitize_apk_resources.py>"
+            "<sanitize_apk_resources.py> <GboardPatchesSettingsFeatureRegistry.java>"
         )
 
     wire_patch(Path(sys.argv[1]))
     preserve_math_resources(Path(sys.argv[2]))
+    wire_latex_settings_feature(Path(sys.argv[3]))
 
 
 if __name__ == "__main__":

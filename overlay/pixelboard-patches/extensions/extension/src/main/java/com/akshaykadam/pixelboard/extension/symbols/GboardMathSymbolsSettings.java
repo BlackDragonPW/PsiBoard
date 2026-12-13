@@ -17,6 +17,8 @@ import java.util.List;
 public final class GboardMathSymbolsSettings {
     public static final String PREF_KEY_ENABLED = "math_symbols_enabled";
     public static final boolean DEFAULT_ENABLED = true;
+    public static final String PREF_KEY_LATEX_MODE = "math_symbols_latex_mode";
+    public static final boolean DEFAULT_LATEX_MODE = false;
     public static final String PREF_KEY_RECENTS = "math_symbols_recents";
     public static final String PREF_KEY_LAST_CATEGORY = "math_symbols_last_category";
     public static final int MAX_RECENTS = 40;
@@ -39,6 +41,21 @@ public final class GboardMathSymbolsSettings {
 
     public static boolean setEnabled(Context context, boolean enabled) {
         return preferences(context).edit().putBoolean(PREF_KEY_ENABLED, enabled).commit();
+    }
+
+    public static boolean isLatexMode(Context context) {
+        if (context == null) {
+            return DEFAULT_LATEX_MODE;
+        }
+        try {
+            return preferences(context).getBoolean(PREF_KEY_LATEX_MODE, DEFAULT_LATEX_MODE);
+        } catch (Throwable t) {
+            return DEFAULT_LATEX_MODE;
+        }
+    }
+
+    public static boolean setLatexMode(Context context, boolean enabled) {
+        return preferences(context).edit().putBoolean(PREF_KEY_LATEX_MODE, enabled).commit();
     }
 
     public static List<String> readRecents(Context context) {
