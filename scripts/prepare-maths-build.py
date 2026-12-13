@@ -37,11 +37,16 @@ def wire_patch(path: Path) -> None:
         "import com.akshaykadam.pixelboard.patches.gboard.features.keyboard."
         "gboardMathsKeyboardTypePatch\n"
     )
+    panel_import_line = (
+        "import com.akshaykadam.pixelboard.patches.gboard.features.keyboard."
+        "gboardMathsKeyboardPanelPatch\n"
+    )
     import_anchor = (
         "import com.akshaykadam.pixelboard.patches.gboard.features.keyboard."
         "gboardKeyboardPopupGuardPatch\n"
     )
     dependency = "        gboardMathsKeyboardTypePatch,\n"
+    panel_dependency = "        gboardMathsKeyboardPanelPatch,\n"
     dependency_anchor = "        gboardPatchesExtensionCarrierPatch,\n"
 
     if import_line not in source:
@@ -49,10 +54,20 @@ def wire_patch(path: Path) -> None:
             raise SystemExit("Could not uniquely locate the settings patch import anchor.")
         source = source.replace(import_anchor, import_anchor + import_line, 1)
 
+    if panel_import_line not in source:
+        if source.count(import_line) != 1:
+            raise SystemExit("Could not uniquely locate the math keyboard patch import.")
+        source = source.replace(import_line, import_line + panel_import_line, 1)
+
     if dependency not in source:
         if source.count(dependency_anchor) != 1:
             raise SystemExit("Could not uniquely locate the settings patch dependency anchor.")
         source = source.replace(dependency_anchor, dependency_anchor + dependency, 1)
+
+    if panel_dependency not in source:
+        if source.count(dependency) != 1:
+            raise SystemExit("Could not uniquely locate the math keyboard patch dependency.")
+        source = source.replace(dependency, dependency + panel_dependency, 1)
 
     path.write_text(source)
 

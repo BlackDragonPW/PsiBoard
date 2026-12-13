@@ -22,7 +22,7 @@ This repo holds **only our changes**. The workflow downloads the original
 ## Status
 - Done: panel font = Gboard's Google Sans Text; `GboardMathsKeyboardPatch.kt` wires long-press `.`
   to a new `maths` keyboard (see `maths/README.md` for the exact wiring and what is unverified).
-- Not yet wired: the larger categorized symbol panel (including LaTeX mode) still needs a
-  per-version Gboard hook before it can be opened from the keyboard.
+- Long-press `.` to open the custom math keyboard, then long-press `π` to open the categorized
+  symbol panel. The settings toggle switches the panel output between Unicode and LaTeX.
 - Not verified: full Android build and Gboard runtime behavior still require the project build
   dependencies and stock Gboard APK.

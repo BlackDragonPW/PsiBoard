@@ -16,7 +16,8 @@ public final class GboardLatexSettingsFeature
         implements GboardPatchesSettingsContract.Feature {
     private static final String TITLE = "LaTeX mode";
     private static final String SUMMARY =
-            "Insert LaTeX commands and theorem, proposition, and other environment templates.";
+            "Long-press π on the math keyboard to open the panel. This toggle switches its symbols "
+                    + "between LaTeX commands and Unicode.";
     private final Context context;
 
     public GboardLatexSettingsFeature(Context context) {
@@ -42,7 +43,7 @@ public final class GboardLatexSettingsFeature
         GboardPatchesSettingsContract.ToggleRow toggle =
                 new GboardPatchesSettingsContract.ToggleRow(
                         TITLE,
-                        "When enabled, math symbols insert LaTeX commands instead of Unicode.",
+                        "Switch the math panel between LaTeX commands and Unicode symbols.",
                         settingsContext != null,
                         enabled,
                         value -> {

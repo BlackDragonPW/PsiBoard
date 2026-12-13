@@ -77,6 +77,12 @@ def main() -> None:
             "pi popup icon": ("xml_0x7f171231", "pixelboard_pi_icon"),
             "math keyboard layout": ("pixelboard_maths_keyboard", "pixelboard_maths_softkeys"),
             "math symbol keys": ("pixelboard_maths_softkeys", "π"),
+            "math panel layout": (
+                "pixelboard_mathpanel_keyboard",
+                "pixelboard_mathpanel_softkeys",
+            ),
+            "math panel entry": ("pixelboard_maths_softkeys", 'data="mathpanel"'),
+            "math panel return": ("pixelboard_mathpanel_softkeys", 'data="maths"'),
         }
         for label, (resource, marker) in checks.items():
             contents = find_xml(resource)
@@ -92,6 +98,18 @@ def main() -> None:
                 )
             print(f"Verified {label}.")
 
+        dex_contents = b"".join(
+            archive.read(name)
+            for name in archive.namelist()
+            if name.startswith("classes") and name.endswith(".dex")
+        )
+        for marker in (b"GboardMathSymbolsRuntime;", b"onKeyboardTypeView"):
+            if marker not in dex_contents:
+                raise RuntimeError(
+                    f"Math panel runtime hook is missing from the APK: {marker.decode()}."
+                )
+        print("Verified math panel runtime hook in the APK.")
+
         missing_declarations = [
             f"0x{resource_id:08x}"
             for resource_id in SYMBOL_KEYBOARD_RESOURCE_IDS
@@ -103,6 +121,20 @@ def main() -> None:
                 + ", ".join(missing_declarations)
             )
         print(f"Verified maths type in all {len(SYMBOL_KEYBOARD_RESOURCE_IDS)} symbol layouts.")
+
+        missing_panel_declarations = [
+            f"0x{resource_id:08x}"
+            for resource_id in SYMBOL_KEYBOARD_RESOURCE_IDS
+            if 'type="mathpanel"' not in find_xml(f"xml_0x{resource_id:08x}")
+        ]
+        if missing_panel_declarations:
+            raise RuntimeError(
+                "Math panel type was not declared in symbol layouts: "
+                + ", ".join(missing_panel_declarations)
+            )
+        print(
+            f"Verified mathpanel type in all {len(SYMBOL_KEYBOARD_RESOURCE_IDS)} symbol layouts."
+        )
 
 
 if __name__ == "__main__":

@@ -42,7 +42,7 @@ public final class GboardMathSymbolsPanel extends LinearLayout {
         /** Delete one character before the cursor. */
         void backspace();
 
-        /** Leave the panel and return to the letter keyboard. */
+        /** Dismiss the categorized panel. */
         void close();
     }
 
@@ -80,11 +80,11 @@ public final class GboardMathSymbolsPanel extends LinearLayout {
         setOrientation(VERTICAL);
         setBackgroundColor(keyboardBg);
 
-        // Top bar: [ABC] [category tabs ...] [backspace]
+        // Top bar: [Done] [category tabs ...] [backspace]
         LinearLayout bar = new LinearLayout(context);
         bar.setOrientation(HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.addView(actionKey(context, "ABC", new OnClickListener() {
+        bar.addView(actionKey(context, "Done", new OnClickListener() {
             @Override
             public void onClick(View v) {
                 GboardMathSymbolsPanel.this.inserter.close();

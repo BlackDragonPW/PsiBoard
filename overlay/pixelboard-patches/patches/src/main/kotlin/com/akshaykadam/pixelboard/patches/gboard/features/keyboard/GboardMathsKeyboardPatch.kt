@@ -1,6 +1,10 @@
 package com.akshaykadam.pixelboard.patches.gboard.features.keyboard
 
 import com.akshaykadam.pixelboard.patches.gboard.shared.isOpcode
+import com.akshaykadam.pixelboard.patches.gboard.shared.GboardMethodTarget
+import com.akshaykadam.pixelboard.patches.gboard.shared.findMutableMethodOrNull
+import com.akshaykadam.pixelboard.patches.gboard.shared.gboardPatchesExtensionCarrierPatch
+import com.akshaykadam.pixelboard.patches.gboard.shared.isMethodReference
 import com.akshaykadam.pixelboard.patches.shared.Constants.COMPATIBILITY_GBOARD
 import com.akshaykadam.pixelboard.patches.shared.addInstructions
 import com.akshaykadam.pixelboard.patches.shared.bytecodePatch
@@ -82,13 +86,18 @@ private const val DOT_LONG_PRESS_KEY = """
     <softkey id="@id/pixelboard_maths_dot" popup_timing="ON_TOUCH">
       <action data="maths" keycode="SWITCH_KEYBOARD" popup_icon="@drawable/pixelboard_pi_icon" popup_layout="@attr/attr_0x7f04026f" type="LONG_PRESS" />
     </softkey>"""
-
 private val SYMBOL_DECLARATION = Regex("""(?m)^([ \t]*)(<keyboard def="@xml/[^"]+" type="symbol")""")
 private val GRID_INCLUDE = Regex("""<include href="@xml/$SYMBOL_GRID_INCLUDE"\s*(/>|>\s*</include>)""")
 
-private fun mathsSoftkeysXml(): String {
+private fun mathsSoftkeysXml(longPressTarget: String): String {
     val keys = MATHS_SYMBOLS.mapIndexed { i, s ->
-        """      <softkey id="@id/pixelboard_maths_key_$i" press_data="$s" />"""
+        if (i == 0) {
+            """      <softkey id="@id/pixelboard_maths_key_$i" press_data="$s" popup_timing="ON_TOUCH">
+        <action data="$longPressTarget" keycode="SWITCH_KEYBOARD" popup_icon="@drawable/pixelboard_pi_icon" popup_layout="@attr/attr_0x7f04026f" type="LONG_PRESS" />
+      </softkey>"""
+        } else {
+            """      <softkey id="@id/pixelboard_maths_key_$i" press_data="$s" />"""
+        }
     }.joinToString("\n")
     return """<?xml version="1.0" encoding="utf-8"?>
 <framework>
@@ -102,12 +111,12 @@ $keys
 """
 }
 
-private fun mathsMappingBlock(): String {
+private fun mathsMappingBlock(softkeysResource: String): String {
     val mappings = MATHS_SYMBOLS.indices.joinToString("\n") { i ->
         """          <mapping key_id="@id/pixelboard_maths_key_$i" view_id="@id/${GRID_SLOTS[i]}" />"""
     }
     return """<include href="@xml/$POSITIONS_INCLUDE" />
-        <softkeys href="@xml/pixelboard_maths_softkeys" />
+        <softkeys href="@xml/$softkeysResource" />
         <key_mapping>
 $mappings
         </key_mapping>"""
@@ -160,12 +169,25 @@ internal val gboardMathsResourcePatch = resourcePatch(
 
         // Maths keyboard = the stock symbols keyboard with its symbol grid swapped for ours.
         get("res/xml/pixelboard_maths_keyboard.xml", false)
-            .writeText(symbolsText.replace(GRID_INCLUDE, mathsMappingBlock()))
-        get("res/xml/pixelboard_maths_softkeys.xml", false).writeText(mathsSoftkeysXml())
+            .writeText(symbolsText.replace(
+                GRID_INCLUDE,
+                mathsMappingBlock("pixelboard_maths_softkeys"),
+            ))
+        get("res/xml/pixelboard_mathpanel_keyboard.xml", false)
+            .writeText(symbolsText.replace(
+                GRID_INCLUDE,
+                mathsMappingBlock("pixelboard_mathpanel_softkeys"),
+            ))
+        get("res/xml/pixelboard_maths_softkeys.xml", false)
+            .writeText(mathsSoftkeysXml("mathpanel"))
+        get("res/xml/pixelboard_mathpanel_softkeys.xml", false)
+            .writeText(mathsSoftkeysXml("maths"))
         get("res/drawable/pixelboard_pi_icon.xml", false).writeText(MATHS_ICON)
 
         // Declare the keyboard type next to every symbol keyboard (self-closing or with children).
         val declaration = """<keyboard def="@xml/pixelboard_maths_keyboard" type="maths">""" +
+            """<merge def="@xml/$IME_ACTION_MERGE" /></keyboard>"""
+        val panelDeclaration = """<keyboard def="@xml/pixelboard_mathpanel_keyboard" type="mathpanel">""" +
             """<merge def="@xml/$IME_ACTION_MERGE" /></keyboard>"""
         val symbolKeyboardFiles = SYMBOL_KEYBOARD_FILES.map { get(it) }
         check(symbolKeyboardFiles.all { it.exists() }) {
@@ -175,7 +197,8 @@ internal val gboardMathsResourcePatch = resourcePatch(
             val text = file.readText()
             val matches = SYMBOL_DECLARATION.findAll(text).count()
             val updated = SYMBOL_DECLARATION.replace(text) { m ->
-                "${m.groupValues[1]}$declaration\n${m.groupValues[1]}${m.groupValues[2]}"
+                "${m.groupValues[1]}$declaration\n${m.groupValues[1]}$panelDeclaration\n" +
+                    "${m.groupValues[1]}${m.groupValues[2]}"
             }
             if (updated != text) file.writeText(updated)
             matches
@@ -201,13 +224,17 @@ internal val gboardMathsKeyboardTypePatch = bytecodePatch(
     dependsOn(gboardMathsResourcePatch)
 
     execute {
-        val typeClass = mutableClassDefByOrNull(KEYBOARD_TYPE_CLASS) ?: return@execute
-        typeClass.fields.firstOrNull { it.name == "l" && it.type == KEYBOARD_TYPE_MAP_FIELD_TYPE }
-            ?: return@execute
-        val initializer = typeClass.methods.firstOrNull { it.name == "<clinit>" } ?: return@execute
-        val instructions = initializer.implementation?.instructions ?: return@execute
+        val typeClass = mutableClassDefByOrNull(KEYBOARD_TYPE_CLASS)
+            ?: error("Math keyboard patch could not find Gboard's keyboard type registry.")
+        check(typeClass.fields.any { it.name == "l" && it.type == KEYBOARD_TYPE_MAP_FIELD_TYPE }) {
+            "Math keyboard patch could not find the keyboard type registry map."
+        }
+        val initializer = typeClass.methods.firstOrNull { it.name == "<clinit>" }
+            ?: error("Math keyboard patch could not find the keyboard type initializer.")
+        val instructions = initializer.implementation?.instructions
+            ?: error("Math keyboard patch found no keyboard type initializer implementation.")
         val returnIndex = instructions.indexOfLast { it.isOpcode("RETURN_VOID") }
-        if (returnIndex < 0) return@execute
+        check(returnIndex >= 0) { "Math keyboard patch found no registry initializer return." }
 
         initializer.addInstructions(
             returnIndex,
@@ -217,7 +244,53 @@ internal val gboardMathsKeyboardTypePatch = bytecodePatch(
                 invoke-direct {v0, v1}, $KEYBOARD_TYPE_CLASS-><init>(Ljava/lang/String;)V
                 sget-object v2, $KEYBOARD_TYPE_CLASS->l:$KEYBOARD_TYPE_MAP_FIELD_TYPE
                 invoke-interface {v2, v1, v0}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+                new-instance v0, $KEYBOARD_TYPE_CLASS
+                const-string v1, "mathpanel"
+                invoke-direct {v0, v1}, $KEYBOARD_TYPE_CLASS-><init>(Ljava/lang/String;)V
+                sget-object v2, $KEYBOARD_TYPE_CLASS->l:$KEYBOARD_TYPE_MAP_FIELD_TYPE
+                invoke-interface {v2, v1, v0}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
             """.trimIndent(),
         )
+    }
+}
+
+private val mathPanelViewTargets = listOf(
+    GboardMethodTarget(
+        classType = "Lrfo;",
+        name = "gw",
+        parameterTypes = listOf("Lqge;", "Lqgi;", "Landroid/view/View;"),
+        returnType = "V",
+    ),
+    GboardMethodTarget(
+        classType = "Lrfo;",
+        name = "gx",
+        parameterTypes = listOf("Lqge;", "Lqgi;", "Landroid/view/View;"),
+        returnType = "V",
+    ),
+)
+
+internal val gboardMathsKeyboardPanelPatch = bytecodePatch(
+    description = "Open the categorized math panel when the math-panel keyboard type is selected.",
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+    dependsOn(gboardPatchesExtensionCarrierPatch)
+
+    execute {
+        val reference =
+            "Lcom/akshaykadam/pixelboard/extension/symbols/GboardMathSymbolsRuntime;" +
+                "->onKeyboardTypeView(Ljava/lang/Object;Landroid/view/View;)V"
+        for (target in mathPanelViewTargets) {
+            val method = findMutableMethodOrNull(target)
+                ?: error("Could not find Gboard keyboard view target ${target.reference}.")
+            val instructions = method.implementation?.instructions
+                ?: error("Gboard keyboard view target ${target.reference} has no implementation.")
+            if (instructions.any { it.isMethodReference(reference) }) {
+                continue
+            }
+            method.addInstructions(
+                0,
+                "invoke-static {p1, p3}, $reference",
+            )
+        }
     }
 }
