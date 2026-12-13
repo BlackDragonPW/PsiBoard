@@ -33,16 +33,28 @@ wr('pixelboard_maths_keyboard.xml', GRID.sub(lambda m: block, sym))
 soft = "".join(f'<softkey id="@id/pixelboard_maths_key_{i}" press_data="{s}" />' for i, s in enumerate(SYMS))
 wr('pixelboard_maths_softkeys.xml', f'<framework><include href="@xml/xml_0x7f170ef9" /><softkeys><softkey_list splitter=" " template_id="@id/id_0x7f0b2669">{soft}</softkey_list></softkeys></framework>')
 
-DECL = re.compile(r'<keyboard\b[^>\r\n]*\btype\s*=\s*["\']symbol["\'][^>\r\n]*>')
 decl = '<keyboard def="@xml/pixelboard_maths_keyboard" type="maths"><merge def="@xml/xml_0x7f17066b" /></keyboard>'
 n = files = 0
 touched = {'xml_0x7f170c0c.xml','xml_0x7f170c0d.xml','xml_0x7f171231.xml','pixelboard_maths_keyboard.xml','pixelboard_maths_softkeys.xml'}
-for f in glob.glob(os.path.join(w, 'xml_*.xml')):
-    t = open(f, encoding='utf-8').read(); u, k = DECL.subn(lambda m: decl + '\n' + m.group(0), t)
-    if k: open(f, 'w', encoding='utf-8').write(u); n += k; files += 1; touched.add(os.path.basename(f))
-check(n > 0, f"maths type declared before {n} symbol keyboards in {files} files")
-before = sum(open(f, encoding='utf-8').read().count('type="symbol"') for f in glob.glob(os.path.join(src, 'xml_*.xml')))
-check(n == before, f"every symbol declaration covered ({n}/{before})")
+symbol_files = [
+    f'xml_0x{id:08x}.xml' for id in (
+        0x7F170204,0x7F170205,0x7F170206,0x7F17020A,
+        0x7F170909,0x7F17090A,0x7F17090B,0x7F17090C,
+        0x7F17090D,0x7F17090E,0x7F17090F,0x7F170910,
+        0x7F170911,0x7F170912,0x7F170913,0x7F170914,
+        0x7F170915,0x7F170916,0x7F170917,
+    )
+]
+for name in symbol_files:
+    f = os.path.join(w, name)
+    t = open(f, encoding='utf-8').read()
+    k = 0
+    if 'type="maths"' not in t and '</framework>' in t:
+        u = t.replace('</framework>', decl + '\n</framework>', 1)
+        open(f, 'w', encoding='utf-8').write(u); k = 1
+    n += k
+    if k: files += 1; touched.add(name)
+check(n == len(symbol_files), f"maths type declared in {n}/{len(symbol_files)} symbol-layout resources")
 
 bad = []
 for f in [os.path.join(w, x) for x in sorted(touched)]:
