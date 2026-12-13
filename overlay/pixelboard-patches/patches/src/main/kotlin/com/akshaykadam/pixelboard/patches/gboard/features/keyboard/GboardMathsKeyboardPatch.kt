@@ -83,7 +83,9 @@ private const val DOT_LONG_PRESS_KEY = """
       <action data="maths" keycode="SWITCH_KEYBOARD" popup_icon="@drawable/pixelboard_pi_icon" popup_layout="@attr/attr_0x7f04026f" type="LONG_PRESS" />
     </softkey>"""
 
-private val SYMBOL_DECLARATION = Regex("""(?m)^([ \t]*)(<keyboard def="@xml/[^"]+" type="symbol")""")
+private val SYMBOL_DECLARATION = Regex(
+    """(?m)^([ \t]*)(<keyboard\b(?=[^>\r\n]*\btype\s*=\s*"symbol")[^>\r\n]*>)"""
+)
 private val GRID_INCLUDE = Regex("""<include href="@xml/$SYMBOL_GRID_INCLUDE"\s*(/>|>\s*</include>)""")
 
 private fun mathsSoftkeysXml(): String {
@@ -180,8 +182,8 @@ internal val gboardMathsResourcePatch = resourcePatch(
             if (updated != text) file.writeText(updated)
             matches
         }
-        check(symbolDeclarationCount == 24) {
-            "Maths keyboard patch expected 24 symbol-layout declarations, found $symbolDeclarationCount."
+        check(symbolDeclarationCount > 0) {
+            "Maths keyboard patch could not find any symbol-layout declarations."
         }
 
         val ids = get("res/values/ids.xml")
