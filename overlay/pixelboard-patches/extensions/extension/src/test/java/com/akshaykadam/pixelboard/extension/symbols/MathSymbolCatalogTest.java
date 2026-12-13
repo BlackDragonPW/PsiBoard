@@ -71,4 +71,28 @@ public final class MathSymbolCatalogTest {
         Assert.assertEquals(in, GboardMathSymbolsSettings.decodeRecents(
                 GboardMathSymbolsSettings.encodeRecents(in)));
     }
+
+    @Test
+    public void latexModeMapsCommonSymbolsToCommands() {
+        Assert.assertEquals("\\alpha ", LatexSymbolCatalog.commandFor("α"));
+        Assert.assertEquals("\\in ", LatexSymbolCatalog.commandFor("∈"));
+        Assert.assertEquals("\\Rightarrow ", LatexSymbolCatalog.commandFor("⇒"));
+        Assert.assertEquals("x", LatexSymbolCatalog.commandFor("x"));
+    }
+
+    @Test
+    public void latexSnippetsCloseTheirEnvironments() {
+        boolean foundTheorem = false;
+        boolean foundProposition = false;
+        for (LatexSymbolCatalog.Snippet snippet : LatexSymbolCatalog.snippets()) {
+            if ("theorem".equals(snippet.label)) {
+                foundTheorem = "\\begin{theorem}\n\n\\end{theorem}".equals(snippet.text);
+            } else if ("proposition".equals(snippet.label)) {
+                foundProposition = "\\begin{proposition}\n\n\\end{proposition}"
+                        .equals(snippet.text);
+            }
+        }
+        Assert.assertTrue(foundTheorem);
+        Assert.assertTrue(foundProposition);
+    }
 }

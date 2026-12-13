@@ -29,6 +29,7 @@ import java.util.List;
  */
 public final class GboardMathSymbolsPanel extends LinearLayout {
     public static final String RECENTS_ID = "__recents__";
+    private static final String LATEX_SNIPPETS_ID = "__latex_snippets__";
     /** Glyph of the keyboard's entry key (the math counterpart of the smiley for emoji). */
     public static final String ENTRY_SYMBOL = "\u03C0";
     private static final int COLUMNS = 8;
@@ -55,6 +56,7 @@ public final class GboardMathSymbolsPanel extends LinearLayout {
     private final int fg;
     private final int bg;
     private final int accent;
+    private final boolean latexMode;
     private String selectedId;
 
     /**
@@ -74,6 +76,7 @@ public final class GboardMathSymbolsPanel extends LinearLayout {
         this.bg = keyboardBg;
         this.fg = foreground;
         this.accent = accent;
+        this.latexMode = GboardMathSymbolsSettings.isLatexMode(context);
         setOrientation(VERTICAL);
         setBackgroundColor(keyboardBg);
 
@@ -113,6 +116,9 @@ public final class GboardMathSymbolsPanel extends LinearLayout {
         addTab(context, RECENTS_ID, "\uD83D\uDD52");
         for (MathSymbolCategory c : categories) {
             addTab(context, c.id, c.title);
+        }
+        if (latexMode) {
+            addTab(context, LATEX_SNIPPETS_ID, "LaTeX");
         }
         String last = GboardMathSymbolsSettings.lastCategory(context);
         select(findTab(last) >= 0 ? last : categories.get(0).id);
@@ -165,22 +171,36 @@ public final class GboardMathSymbolsPanel extends LinearLayout {
         return selectedId;
     }
 
-    private List<String> symbolsFor(String id) {
-        List<String> out = new ArrayList<String>();
+    private List<SymbolKey> symbolsFor(String id) {
+        List<SymbolKey> out = new ArrayList<SymbolKey>();
+        if (LATEX_SNIPPETS_ID.equals(id)) {
+            for (LatexSymbolCatalog.Snippet snippet : LatexSymbolCatalog.snippets()) {
+                out.add(new SymbolKey(snippet.label, snippet.text, null));
+            }
+            return out;
+        }
         if (RECENTS_ID.equals(id)) {
-            out.addAll(GboardMathSymbolsSettings.readRecents(getContext()));
+            for (String symbol : GboardMathSymbolsSettings.readRecents(getContext())) {
+                out.add(symbolKey(symbol));
+            }
             return out;
         }
         MathSymbolCategory category = MathSymbolCatalog.byId(id);
         if (category != null) {
             for (MathSymbolCategory.Entry e : category.entries()) {
-                out.add(e.symbol);
+                out.add(symbolKey(e.symbol));
             }
         }
         return out;
     }
 
-    private void showSymbols(List<String> symbols) {
+    private SymbolKey symbolKey(String symbol) {
+        String output = latexMode ? LatexSymbolCatalog.commandFor(symbol) : symbol;
+        String label = latexMode ? output.trim() : symbol;
+        return new SymbolKey(label, output, symbol);
+    }
+
+    private void showSymbols(List<SymbolKey> symbols) {
         gridHolder.removeAllViews();
         Context context = getContext();
         if (symbols.isEmpty()) {
@@ -214,21 +234,24 @@ public final class GboardMathSymbolsPanel extends LinearLayout {
         }
     }
 
-    private TextView symbolKey(Context context, final String symbol) {
+    private TextView symbolKey(Context context, final SymbolKey symbol) {
         TextView key = new TextView(context);
-        key.setText(symbol);
+        key.setText(symbol.label);
         key.setTextColor(fg);
-        key.setTextSize(symbol.length() > 3 ? 14f : 20f);
+        key.setTextSize(symbol.label.length() > 3 ? 14f : 20f);
         key.setTypeface(symbolTypeface(Typeface.NORMAL));
         key.setGravity(Gravity.CENTER);
         key.setSingleLine(true);
-        key.setContentDescription(describe(symbol));
+        key.setContentDescription(symbol.recentValue == null || latexMode
+                ? symbol.label : MathSymbolCatalog.nameOf(symbol.recentValue));
         key.setBackground(rounded(Color.TRANSPARENT));
         key.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
-                inserter.insert(symbol);
-                GboardMathSymbolsSettings.recordRecent(getContext(), symbol);
+                inserter.insert(symbol.text);
+                if (symbol.recentValue != null) {
+                    GboardMathSymbolsSettings.recordRecent(getContext(), symbol.recentValue);
+                }
             }
         });
         return key;
@@ -244,10 +267,6 @@ public final class GboardMathSymbolsPanel extends LinearLayout {
         key.setBackground(rounded(blend(bg, fg, 0.12f)));
         key.setOnClickListener(click);
         return key;
-    }
-
-    private static String describe(String symbol) {
-        return MathSymbolCatalog.nameOf(symbol);
     }
 
     private GradientDrawable rounded(int color) {
@@ -267,5 +286,17 @@ public final class GboardMathSymbolsPanel extends LinearLayout {
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private static final class SymbolKey {
+        final String label;
+        final String text;
+        final String recentValue;
+
+        SymbolKey(String label, String text, String recentValue) {
+            this.label = label;
+            this.text = text;
+            this.recentValue = recentValue;
+        }
     }
 }

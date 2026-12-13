@@ -6,7 +6,7 @@ This repo holds **only our changes**. The workflow downloads the original
 ## Layout
 - `overlay/` – mirrors the original project's folder structure. Anything here overwrites or adds
   to the same path in the original. Currently: `.../extension/symbols/` (catalog, panel,
-  settings) and its unit test.
+  settings, including an optional LaTeX mode and environment snippets) and its unit test.
 - `input/` – optional: drop the stock Gboard 18.8.3 `gboard.apk` (or `gboard.apkm`) here.
 - `.github/workflows/build-apk.yml` – the build.
 
@@ -22,4 +22,7 @@ This repo holds **only our changes**. The workflow downloads the original
 ## Status
 - Done: panel font = Gboard's Google Sans Text; `GboardMathsKeyboardPatch.kt` wires long-press `.`
   to a new `maths` keyboard (see `maths/README.md` for the exact wiring and what is unverified).
-- Not verified: nothing has been compiled or run here. Run the workflow and send the log.
+- Not yet wired: the larger categorized symbol panel (including LaTeX mode) still needs a
+  per-version Gboard hook before it can be opened from the keyboard.
+- Not verified: full Android build and Gboard runtime behavior still require the project build
+  dependencies and stock Gboard APK.
