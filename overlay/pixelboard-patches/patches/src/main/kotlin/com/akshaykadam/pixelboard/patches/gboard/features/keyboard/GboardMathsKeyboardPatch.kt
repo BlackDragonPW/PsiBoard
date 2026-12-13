@@ -27,7 +27,11 @@ import com.akshaykadam.pixelboard.patches.shared.resourcePatch
 private const val MATHS_ICON = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
     <path android:fillColor="?android:attr/colorAccent"
-        android:pathData="M4,6h16v2.2h-2.6v7.4c0,0.9 0.3,1.2 1.1,1.2c0.3,0 0.7,-0.1 1,-0.2v2.1c-0.5,0.2 -1.2,0.3 -1.9,0.3c-2.1,0 -3.2,-1.1 -3.2,-3.1V8.2h-3.4v9.6h-2.3V8.2H6.6V6z" />
+        android:pathData="M12,1a11,11 0 1,0 0,22a11,11 0 1,0 0,-22z" />
+    <group android:scaleX="0.6" android:scaleY="0.6" android:pivotX="12" android:pivotY="13">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M4,6h16v2.2h-2.6v7.4c0,0.9 0.3,1.2 1.1,1.2c0.3,0 0.7,-0.1 1,-0.2v2.1c-0.5,0.2 -1.2,0.3 -1.9,0.3c-2.1,0 -3.2,-1.1 -3.2,-3.1V8.2h-3.4v9.6h-2.3V8.2H6.6V6z" />
+    </group>
 </vector>
 """
 
@@ -55,8 +59,26 @@ private const val DOT_EXTRA = """<merge key_id="@id/pixelboard_maths_dot" view_i
 private val DOT_MAPPING_FILES = listOf("res/xml/xml_0x7f170c0c.xml", "res/xml/xml_0x7f170c0d.xml")
 private const val LONG_PRESS_FILE = "res/xml/xml_0x7f171231.xml"   // where the emoji long-press keys live
 
+// Popup items fill the grid in list order: item 0 sits under the finger, item 1 to its right, item 2 to its left
+// (= bottom row, centre column of the 5-wide popup). The "," that used to be item 0 is removed below.
+private const val PI_POPUP_INDEX = 2
+
+// The "." popup already has a "," on the keyboard, so drop it from the popup (everything else stays as stock).
+// 0f05 reads the list from a string resource (inlined here); 0f06 has it as a literal.
+private val DOT_POPUP_FILES = listOf("res/xml/xml_0x7f170f05.xml", "res/xml/xml_0x7f170f06.xml")
+private val DOT_POPUP_SOFTKEY = Regex("""(<softkey id="@id/id_0x7f0b1067" long_press_data=")([^"]*)(")""")
+private const val DOT_POPUP_STOCK_STRING = "@string/string_0x7f140668"
+private const val DOT_POPUP_WITHOUT_COMMA = "? ! # ) ( / ; ' @ : - &quot; + % &amp;"
+private val LEADING_COMMA = Regex("""^,\s*""")
+
+private fun withoutPopupComma(xml: String): String = DOT_POPUP_SOFTKEY.replace(xml) { m ->
+    val value = m.groupValues[2]
+    val updated = if (value == DOT_POPUP_STOCK_STRING) DOT_POPUP_WITHOUT_COMMA else value.replaceFirst(LEADING_COMMA, "")
+    m.groupValues[1] + updated + m.groupValues[3]
+}
+
 private const val DOT_LONG_PRESS_KEY = """
-    <softkey id="@id/pixelboard_maths_dot" popup_timing="ON_TOUCH">
+    <softkey id="@id/pixelboard_maths_dot" merge_index="$PI_POPUP_INDEX" popup_timing="ON_TOUCH">
       <action data="maths" keycode="SWITCH_KEYBOARD" popup_icon="@drawable/pixelboard_pi_icon" popup_layout="@attr/attr_0x7f04026f" type="LONG_PRESS" />
     </softkey>"""
 
@@ -102,6 +124,12 @@ internal val gboardMathsResourcePatch = resourcePatch(
     compatibleWith(COMPATIBILITY_GBOARD)
 
     execute {
+        DOT_POPUP_FILES.map { get(it) }.filter { it.exists() }.forEach { f ->
+            val text = f.readText()
+            val updated = withoutPopupComma(text)
+            if (updated != text) f.writeText(updated)
+        }
+
         val symbols = get(SYMBOLS_KEYBOARD)
         val longPress = get(LONG_PRESS_FILE)
         val dotFiles = DOT_MAPPING_FILES.map { get(it) }
