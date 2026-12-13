@@ -50,17 +50,42 @@ private const val IME_ACTION_MERGE = """xml_0x7f17066b"""
 
 // English period: key 1067 on slot A08 (phone: c0c `else`, plain: c0d).
 // The stock merge is KEPT (punctuation popup stays); ours is added right after it, like the emoji on the comma.
-private val DOT_MERGE = Regex("""<merge key_id="@id/id_0x7f0b1067" view_id="@id/A08"\s*(/>|>\s*</merge>)""")
+private val DOT_MERGE = Regex(
+    """<merge\b(?=[^>]*\bkey_id="@id/id_0x7f0b1067")(?=[^>]*\bview_id="@id/A08")[^>]*(?:/>|>\s*</merge>)"""
+)
 private const val DOT_EXTRA = """<merge key_id="@id/pixelboard_maths_dot" view_id="@id/A08" />"""
 private val DOT_MAPPING_FILES = listOf("res/xml/xml_0x7f170c0c.xml", "res/xml/xml_0x7f170c0d.xml")
 private const val LONG_PRESS_FILE = "res/xml/xml_0x7f171231.xml"   // where the emoji long-press keys live
+private val SYMBOL_KEYBOARD_FILES = listOf(
+    "res/xml/xml_0x7f170204.xml",
+    "res/xml/xml_0x7f170205.xml",
+    "res/xml/xml_0x7f170206.xml",
+    "res/xml/xml_0x7f17020a.xml",
+    "res/xml/xml_0x7f170909.xml",
+    "res/xml/xml_0x7f17090a.xml",
+    "res/xml/xml_0x7f17090b.xml",
+    "res/xml/xml_0x7f17090c.xml",
+    "res/xml/xml_0x7f17090d.xml",
+    "res/xml/xml_0x7f17090e.xml",
+    "res/xml/xml_0x7f17090f.xml",
+    "res/xml/xml_0x7f170910.xml",
+    "res/xml/xml_0x7f170911.xml",
+    "res/xml/xml_0x7f170912.xml",
+    "res/xml/xml_0x7f170913.xml",
+    "res/xml/xml_0x7f170914.xml",
+    "res/xml/xml_0x7f170915.xml",
+    "res/xml/xml_0x7f170916.xml",
+    "res/xml/xml_0x7f170917.xml",
+)
 
 private const val DOT_LONG_PRESS_KEY = """
     <softkey id="@id/pixelboard_maths_dot" popup_timing="ON_TOUCH">
       <action data="maths" keycode="SWITCH_KEYBOARD" popup_icon="@drawable/pixelboard_pi_icon" popup_layout="@attr/attr_0x7f04026f" type="LONG_PRESS" />
     </softkey>"""
 
-private val SYMBOL_DECLARATION = Regex("""(?m)^([ \t]*)(<keyboard def="@xml/[^"]+" type="symbol")""")
+private val SYMBOL_DECLARATION = Regex(
+    """(?m)^([ \t]*)(<keyboard\b(?=[^>]*\bdef="@xml/[^"]+")(?=[^>]*\btype="symbol")[^>]*>)"""
+)
 private val GRID_INCLUDE = Regex("""<include href="@xml/$SYMBOL_GRID_INCLUDE"\s*(/>|>\s*</include>)""")
 
 private fun mathsSoftkeysXml(): String {
@@ -105,15 +130,30 @@ internal val gboardMathsResourcePatch = resourcePatch(
         val symbols = get(SYMBOLS_KEYBOARD)
         val longPress = get(LONG_PRESS_FILE)
         val dotFiles = DOT_MAPPING_FILES.map { get(it) }
-        if (!symbols.exists() || !longPress.exists() || dotFiles.any { !it.exists() }) return@execute
+        check(symbols.exists() && longPress.exists() && dotFiles.all { it.exists() }) {
+            "Maths keyboard patch could not find the expected Gboard XML resources."
+        }
 
         // Check every anchor before touching anything.
         val symbolsText = symbols.readText()
         val longPressText = longPress.readText()
         val dotTexts = dotFiles.map { it.readText() }
-        if (GRID_INCLUDE.findAll(symbolsText).count() != 1) return@execute
-        if (!longPressText.contains("<softkeys>")) return@execute
-        if (dotTexts.any { !DOT_MERGE.containsMatchIn(it) }) return@execute
+        check(GRID_INCLUDE.findAll(symbolsText).count() == 1) {
+            "Maths keyboard patch expected exactly one stock symbol-grid include."
+        }
+        check(longPressText.contains("<softkeys>")) {
+            "Maths keyboard patch could not find the long-press softkeys anchor."
+        }
+        val unmatchedDotFiles = DOT_MAPPING_FILES.zip(dotTexts).filterNot { (_, text) ->
+            DOT_MERGE.containsMatchIn(text)
+        }
+        check(unmatchedDotFiles.isEmpty()) {
+            val details = unmatchedDotFiles.joinToString("; ") { (file, text) ->
+                val candidates = text.lineSequence().filter { "1067" in it }.take(3).joinToString(" | ")
+                "$file: $candidates"
+            }
+            "Maths keyboard patch could not find the English dot-key mapping. $details"
+        }
 
         dotFiles.forEachIndexed { i, f ->
             f.writeText(DOT_MERGE.replace(dotTexts[i]) { m -> m.value + "\n" + DOT_EXTRA })
@@ -129,12 +169,21 @@ internal val gboardMathsResourcePatch = resourcePatch(
         // Declare the keyboard type next to every symbol keyboard (self-closing or with children).
         val declaration = """<keyboard def="@xml/pixelboard_maths_keyboard" type="maths">""" +
             """<merge def="@xml/$IME_ACTION_MERGE" /></keyboard>"""
-        get("res/xml").listFiles { f -> f.extension == "xml" }?.forEach { file ->
+        val symbolKeyboardFiles = SYMBOL_KEYBOARD_FILES.map { get(it) }
+        check(symbolKeyboardFiles.all { it.exists() }) {
+            "Maths keyboard patch could not find every symbol-layout XML resource."
+        }
+        val symbolDeclarationCount = symbolKeyboardFiles.sumOf { file ->
             val text = file.readText()
+            val matches = SYMBOL_DECLARATION.findAll(text).count()
             val updated = SYMBOL_DECLARATION.replace(text) { m ->
                 "${m.groupValues[1]}$declaration\n${m.groupValues[1]}${m.groupValues[2]}"
             }
             if (updated != text) file.writeText(updated)
+            matches
+        }
+        check(symbolDeclarationCount == 24) {
+            "Maths keyboard patch expected 24 symbol-layout declarations, found $symbolDeclarationCount."
         }
 
         val ids = get("res/values/ids.xml")
